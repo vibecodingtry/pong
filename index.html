@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Pong — Game Klasik Neon</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #05080a;
+        --bg2: #0a1216;
+        --panel: #0d1a1f;
+        --line: #17333b;
+        --neon: #2dd4bf;
+        --neon-dim: #14b8a6;
+        --neon-soft: rgba(45, 212, 191, 0.14);
+        --pink: #f472b6;
+        --text: #e6fffa;
+        --muted: #8fb8b2;
+        --danger: #fb7185;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(900px 500px at 50% -10%, rgba(45,212,191,0.12), transparent 60%),
+          radial-gradient(700px 420px at 90% 110%, rgba(244,114,182,0.07), transparent 60%),
+          linear-gradient(180deg, var(--bg2), var(--bg));
+        color: var(--text);
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 14px 14px 34px;
+      }
+
+      /* ---------- Header ---------- */
+      header.top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      a.back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--neon);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+        background: rgba(13, 26, 31, 0.7);
+        transition: border-color .15s, background .15s;
+      }
+      a.back:hover { border-color: var(--neon); background: var(--neon-soft); }
+      .wins-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(13, 26, 31, 0.7);
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .wins-chip b {
+        font-family: "Orbitron", monospace;
+        color: var(--neon);
+        font-size: 1rem;
+      }
+      .trophy {
+        width: 16px; height: 16px; flex: none;
+        stroke: var(--neon); fill: none; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round;
+      }
+      h1.title {
+        font-family: "Orbitron", monospace;
+        font-weight: 900;
+        font-size: clamp(2.6rem, 9vw, 4.2rem);
+        letter-spacing: 0.22em;
+        text-align: center;
+        margin: 10px 0 2px;
+        padding-left: 0.22em; /* kompensasi letter-spacing */
+        color: #fff;
+        text-shadow:
+          0 0 6px rgba(45,212,191,.9),
+          0 0 22px rgba(45,212,191,.65),
+          0 0 60px rgba(45,212,191,.4);
+      }
+      p.tagline {
+        text-align: center;
+        color: var(--muted);
+        margin: 0 0 16px;
+        font-size: 0.95rem;
+      }
+      p.tagline b { color: var(--text); }
+
+      /* ---------- Scoreboard ---------- */
+      .scoreboard {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 8px;
+        max-width: 560px;
+        margin: 0 auto 12px;
+      }
+      .side { text-align: center; }
+      .side .label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .side .num {
+        font-family: "Orbitron", monospace;
+        font-weight: 900;
+        font-size: clamp(2.4rem, 10vw, 3.6rem);
+        line-height: 1.05;
+        color: #fff;
+      }
+      .side.player .num { text-shadow: 0 0 14px rgba(45,212,191,.85), 0 0 44px rgba(45,212,191,.4); }
+      .side.cpu .num { text-shadow: 0 0 14px rgba(244,114,182,.75), 0 0 44px rgba(244,114,182,.35); }
+      .vs {
+        font-family: "Orbitron", monospace;
+        color: var(--neon-dim);
+        font-weight: 700;
+        font-size: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px 10px;
+        background: rgba(13,26,31,.7);
+      }
+      .target-note {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin: -4px 0 12px;
+      }
+
+      /* ---------- Arena ---------- */
+      .arena-shell {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 8px;
+        background: linear-gradient(180deg, rgba(45,212,191,0.05), rgba(0,0,0,0.25));
+        box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 18px 50px rgba(0,0,0,.55), 0 0 42px rgba(45,212,191,0.08);
+      }
+      .arena {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #020607;
+      }
+      canvas#game {
+        display: block;
+        width: 100%;
+        height: auto;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: none;
+      }
+      .flash {
+        position: absolute; inset: 0;
+        background: radial-gradient(circle at 50% 50%, rgba(45,212,191,.5), rgba(45,212,191,.12) 55%, transparent 75%);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .flash.go { animation: flashAnim .45s ease-out; }
+      @keyframes flashAnim {
+        0% { opacity: 0; }
+        18% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay {
+        position: absolute; inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        text-align: center;
+        padding: 20px;
+        background: rgba(2, 8, 10, 0.78);
+        backdrop-filter: blur(3px);
+        z-index: 3;
+      }
+      .overlay[hidden] { display: none; }
+      .overlay h2 {
+        font-family: "Orbitron", monospace;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        font-size: clamp(1.5rem, 6.5vw, 2.4rem);
+        margin: 0;
+        color: #fff;
+        text-shadow: 0 0 16px rgba(45,212,191,.8), 0 0 46px rgba(45,212,191,.35);
+      }
+      .overlay h2.lose { text-shadow: 0 0 16px rgba(251,113,133,.8), 0 0 46px rgba(251,113,133,.35); }
+      .overlay p { margin: 0; color: var(--muted); max-width: 420px; font-size: 0.95rem; line-height: 1.55; }
+      .overlay p b { color: var(--text); }
+      .final-score {
+        font-family: "Orbitron", monospace;
+        font-size: clamp(1.6rem, 7vw, 2.4rem);
+        font-weight: 700;
+        color: var(--neon);
+      }
+
+      /* ---------- Buttons ---------- */
+      .btn {
+        font-family: "Orbitron", monospace;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        border: 1px solid var(--neon);
+        background: var(--neon);
+        color: #04241f;
+        border-radius: 12px;
+        padding: 12px 26px;
+        min-height: 48px;
+        font-size: 1rem;
+        cursor: pointer;
+        box-shadow: 0 0 18px rgba(45,212,191,.45);
+        transition: transform .08s, box-shadow .15s, background .15s;
+      }
+      .btn:hover { box-shadow: 0 0 28px rgba(45,212,191,.7); }
+      .btn:active { transform: scale(0.97); }
+      .btn.ghost {
+        background: transparent;
+        color: var(--neon);
+        box-shadow: none;
+      }
+      .btn.ghost:hover { background: var(--neon-soft); }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+        align-items: center;
+        margin-top: 14px;
+      }
+      .controls .btn { min-height: 44px; padding: 10px 20px; font-size: 0.9rem; }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: rgba(13,26,31,.7);
+      }
+      .seg button {
+        font-family: "Inter", sans-serif;
+        font-weight: 600;
+        font-size: 0.88rem;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 10px 16px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .seg button + button { border-left: 1px solid var(--line); }
+      .seg button[aria-pressed="true"] {
+        background: var(--neon-soft);
+        color: var(--neon);
+      }
+      .seg-label {
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      /* ---------- Help ---------- */
+      .help {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 12px;
+      }
+      .help .card {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 16px;
+        background: rgba(13, 26, 31, 0.55);
+      }
+      .help h3 {
+        margin: 0 0 6px;
+        font-size: 0.95rem;
+        color: var(--neon);
+        font-family: "Orbitron", monospace;
+        letter-spacing: 0.06em;
+      }
+      .help p { margin: 0; color: var(--muted); font-size: 0.88rem; line-height: 1.55; }
+      kbd {
+        font-family: "Inter", sans-serif;
+        font-size: 0.78rem;
+        background: #12262c;
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 6px;
+        padding: 1px 6px;
+        color: var(--text);
+      }
+      footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.8rem;
+        margin-top: 22px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flash.go { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="back" href="https://vibecodingtry.github.io/">&larr; Semua Game</a>
+        <span class="wins-chip" title="Total kemenanganmu melawan komputer">
+          <svg class="trophy" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2 1.5 3.5 4 3.5M17 6h3a1 1 0 0 1 1 1c0 2-1.5 3.5-4 3.5"/></svg>
+          Kemenangan: <b id="winsCount">0</b>
+        </span>
+      </header>
+
+      <h1 class="title">PONG</h1>
+      <p class="tagline">Tenis meja neon legendaris. Kalahkan komputer — <b>yang pertama mencapai 7 poin menang.</b></p>
+
+      <div class="scoreboard" aria-live="polite">
+        <div class="side player">
+          <div class="label" id="playerLabel">Kamu</div>
+          <div class="num" id="scorePlayer">0</div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="side cpu">
+          <div class="label">Komputer</div>
+          <div class="num" id="scoreCpu">0</div>
+        </div>
+      </div>
+      <p class="target-note">Target: 7 poin &middot; Bola makin cepat setiap rally</p>
+
+      <div class="arena-shell">
+        <div class="arena" id="arena">
+          <canvas id="game" width="900" height="540"></canvas>
+          <div class="flash" id="flash"></div>
+
+          <div class="overlay" id="overlayStart">
+            <h2>SIAP MAIN?</h2>
+            <p>Gerakkan paddle dengan <b>mouse</b>, <b>sentuhan / drag</b>, atau tombol <b>&uarr; &darr;</b> / <b>W S</b>. Tekan <b>P</b> untuk jeda. Pertama sampai <b>7 poin</b> menang.</p>
+            <button class="btn" id="btnStart">MULAI</button>
+          </div>
+
+          <div class="overlay" id="overlayPause" hidden>
+            <h2>JEDA</h2>
+            <p>Tekan <b>P</b> atau tombol di bawah untuk lanjut.</p>
+            <button class="btn" id="btnResume">LANJUTKAN</button>
+          </div>
+
+          <div class="overlay" id="overlayEnd" hidden>
+            <h2 id="endTitle">KAMU MENANG!</h2>
+            <div class="final-score" id="endScore">7 — 3</div>
+            <p id="endText">Kerja bagus! Komputernya sampai kewalahan.</p>
+            <button class="btn" id="btnAgain">MAIN LAGI</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn ghost" id="btnPause" type="button">Jeda (P)</button>
+        <button class="btn ghost" id="btnReset" type="button">Ulang Skor</button>
+        <span class="seg-label" id="diffLabel">Level CPU</span>
+        <div class="seg" role="group" aria-labelledby="diffLabel">
+          <button type="button" data-diff="easy">Mudah</button>
+          <button type="button" data-diff="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-diff="hard">Sulit</button>
+        </div>
+        <button class="btn ghost" id="btnSound" type="button" aria-pressed="true">Suara: Nyala</button>
+      </div>
+
+      <section class="help" aria-label="Cara bermain">
+        <div class="card">
+          <h3>KONTROL</h3>
+          <p>Di komputer: gerakkan <b>mouse</b> di atas arena, atau tahan <kbd>&uarr;</kbd> <kbd>&darr;</kbd> / <kbd>W</kbd> <kbd>S</kbd>. Di HP: <b>sentuh dan seret</b> di arena — paddle mengikuti jarimu.</p>
+        </div>
+        <div class="card">
+          <h3>ATURAN</h3>
+          <p>Pantulkan bola melewati paddle komputer untuk mencetak poin. Setiap pantulan membuat bola <b>sedikit lebih cepat</b>, dan sudut pantul tergantung bagian paddle yang kena bola.</p>
+        </div>
+        <div class="card">
+          <h3>TIPS</h3>
+          <p>Kena bola di <b>ujung paddle</b> untuk tembakan menyudut yang sulit dijangkau CPU. Di layar potret, paddle-mu ada di <b>bawah</b>; di layar lebar, di <b>kiri</b>.</p>
+        </div>
+      </section>
+
+      <footer>Pong klasik &middot; satu file HTML, main langsung di browser.</footer>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var WIN_SCORE = 7;
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var arenaEl = document.getElementById("arena");
+        var flashEl = document.getElementById("flash");
+        var scorePlayerEl = document.getElementById("scorePlayer");
+        var scoreCpuEl = document.getElementById("scoreCpu");
+        var playerLabelEl = document.getElementById("playerLabel");
+        var winsEl = document.getElementById("winsCount");
+
+        var overlayStart = document.getElementById("overlayStart");
+        var overlayPause = document.getElementById("overlayPause");
+        var overlayEnd = document.getElementById("overlayEnd");
+        var endTitle = document.getElementById("endTitle");
+        var endScore = document.getElementById("endScore");
+        var endText = document.getElementById("endText");
+
+        /* ---------- Kemenangan tersimpan ---------- */
+        var wins = 0;
+        try { wins = parseInt(localStorage.getItem("pong-wins") || "0", 10) || 0; } catch (e) { wins = 0; }
+        winsEl.textContent = wins;
+
+        /* ---------- Suara (WebAudio, dibuat saat interaksi pertama) ---------- */
+        var audioCtx = null;
+        var soundOn = true;
+        function beep(freq, dur, type, vol) {
+          if (!soundOn) return;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            var o = audioCtx.createOscillator();
+            var g = audioCtx.createGain();
+            o.type = type || "square";
+            o.frequency.value = freq;
+            g.gain.setValueAtTime(vol || 0.05, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.07));
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + (dur || 0.07));
+          } catch (e) { /* suara opsional */ }
+        }
+
+        /* ---------- Geometri arena ----------
+           Orientasi mengikuti bentuk layar:
+           - lebar (landscape): paddle kiri/kanan, logis 900x540
+           - potret (portrait) : paddle bawah/atas, logis 540x900 */
+        var W = 900, H = 540, vertical = false;
+        var PADDLE_LEN = 96, PADDLE_THICK = 14, BALL_R = 9, WALL_PAD = 14;
+
+        function computeOrientation() {
+          var shellW = arenaEl.clientWidth || canvas.clientWidth || 900;
+          var isPortraitScreen = window.innerHeight > window.innerWidth;
+          var wantVertical = isPortraitScreen && shellW < 620;
+          vertical = wantVertical;
+          W = vertical ? 540 : 900;
+          H = vertical ? 900 : 540;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(W * dpr);
+          canvas.height = Math.round(H * dpr);
+          canvas.style.aspectRatio = W + " / " + H;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          playerLabelEl.textContent = vertical ? "Kamu (bawah)" : "Kamu";
+          placePaddlesHome(false);
+        }
+
+        /* ---------- State ---------- */
+        var state = "menu"; // menu | playing | paused | serve | over
+        var scoreP = 0, scoreC = 0;
+        var serveTimer = 0;
+        var rallyHits = 0;
+
+        // Posisi paddle disimpan sebagai pusat di sumbu gerak (y utk horizontal, x utk vertikal)
+        var playerPos, cpuPos;
+        var playerTarget = null; // target dari pointer
+        var keys = {};
+
+        var ball = { x: 0, y: 0, vx: 0, vy: 0, speed: 0 };
+        var trail = [];
+
+        var DIFFS = {
+          easy:   { cpuSpeed: 300, react: 0.55, err: 46 },
+          normal: { cpuSpeed: 430, react: 0.8,  err: 26 },
+          hard:   { cpuSpeed: 560, react: 1.0,  err: 12 }
+        };
+        var diff = DIFFS.normal;
+        var cpuErrOffset = 0, cpuErrTimer = 0;
+
+        function axisLen() { return vertical ? W : H; }        // panjang sumbu gerak paddle
+        function crossLen() { return vertical ? H : W; }      // panjang sumbu lintas bola
+        function ballAxisPos() { return vertical ? ball.x : ball.y; }
+        function ballCrossPos() { return vertical ? ball.y : ball.x; }
+
+        function clampPaddle(p) {
+          var half = PADDLE_LEN / 2;
+          return Math.max(half + 4, Math.min(axisLen() - half - 4, p));
+        }
+        function placePaddlesHome(resetBallToo) {
+          playerPos = axisLen() / 2;
+          cpuPos = axisLen() / 2;
+          playerTarget = null;
+          if (resetBallToo !== false) centerBall(0);
+        }
+        function centerBall(dirCross) {
+          ball.x = W / 2; ball.y = H / 2;
+          ball.speed = 330;
+          rallyHits = 0;
+          trail.length = 0;
+          var ang = (Math.random() * 0.5 - 0.25); // sudut kecil acak
+          var dc = dirCross === 0 ? (Math.random() < 0.5 ? -1 : 1) : dirCross;
+          var main = Math.cos(ang) * dc;
+          var side = Math.sin(ang) * (Math.random() < 0.5 ? -1 : 1);
+          if (vertical) { ball.vx = side; ball.vy = main; }
+          else { ball.vx = main; ball.vy = side; }
+          normalizeBallVel();
+        }
+        function normalizeBallVel() {
+          var m = Math.hypot(ball.vx, ball.vy) || 1;
+          ball.vx = ball.vx / m * ball.speed;
+          ball.vy = ball.vy / m * ball.speed;
+        }
+
+        /* ---------- Alur permainan ---------- */
+        function startGame() {
+          scoreP = 0; scoreC = 0;
+          updateScore();
+          overlayStart.hidden = true;
+          overlayEnd.hidden = true;
+          overlayPause.hidden = true;
+          placePaddlesHome(true);
+          state = "serve";
+          serveTimer = 0.9;
+        }
+        function updateScore() {
+          scorePlayerEl.textContent = scoreP;
+          scoreCpuEl.textContent = scoreC;
+        }
+        function goal(playerScored) {
+          if (playerScored) { scoreP++; beep(880, 0.16, "square", 0.06); }
+          else { scoreC++; beep(160, 0.2, "sawtooth", 0.06); }
+          updateScore();
+          flashEl.classList.remove("go");
+          void flashEl.offsetWidth;
+          flashEl.classList.add("go");
+          if (scoreP >= WIN_SCORE || scoreC >= WIN_SCORE) {
+            endGame(scoreP >= WIN_SCORE);
+            return;
+          }
+          // servis berikutnya menuju pemain yang baru kebobolan
+          // horizontal: +1 = ke kanan (cpu), -1 = ke kiri (pemain)
+          // vertikal  : +1 = ke bawah (pemain), -1 = ke atas (cpu)
+          var dir = playerScored ? (vertical ? -1 : 1) : (vertical ? 1 : -1);
+          centerBall(dir);
+          state = "serve";
+          serveTimer = 1.0;
+        }
+        function endGame(playerWon) {
+          state = "over";
+          if (playerWon) {
+            wins++;
+            try { localStorage.setItem("pong-wins", String(wins)); } catch (e) {}
+            winsEl.textContent = wins;
+            endTitle.textContent = "KAMU MENANG!";
+            endTitle.classList.remove("lose");
+            endText.textContent = "Kerja bagus! Paddle neonmu terlalu lincah buat komputer.";
+            beep(660, 0.12, "square", 0.06);
+            setTimeout(function () { beep(880, 0.12, "square", 0.06); }, 130);
+            setTimeout(function () { beep(1180, 0.22, "square", 0.06); }, 260);
+          } else {
+            endTitle.textContent = "KOMPUTER MENANG";
+            endTitle.classList.add("lose");
+            endText.textContent = "Belum beruntung kali ini. Coba lagi — perhatikan sudut pantulan di ujung paddle!";
+            beep(220, 0.18, "sawtooth", 0.05);
+            setTimeout(function () { beep(150, 0.26, "sawtooth", 0.05); }, 160);
+          }
+          endScore.textContent = scoreP + " — " + scoreC;
+          overlayEnd.hidden = false;
+        }
+        function togglePause() {
+          if (state === "playing" || state === "serve") {
+            state = "paused";
+            overlayPause.hidden = false;
+          } else if (state === "paused") {
+            state = "playing";
+            overlayPause.hidden = true;
+          }
+        }
+
+        /* ---------- Update ---------- */
+        var PLAYER_SPEED = 720;
+        function update(dt) {
+          // --- pemain: keyboard ---
+          var move = 0;
+          if (vertical) {
+            if (keys.ArrowLeft || keys.KeyA) move -= 1;
+            if (keys.ArrowRight || keys.KeyD) move += 1;
+            if (keys.ArrowUp || keys.KeyW) move -= 1;
+            if (keys.ArrowDown || keys.KeyS) move += 1;
+          } else {
+            if (keys.ArrowUp || keys.KeyW) move -= 1;
+            if (keys.ArrowDown || keys.KeyS) move += 1;
+          }
+          if (move !== 0) {
+            playerTarget = null;
+            playerPos = clampPaddle(playerPos + move * PLAYER_SPEED * dt);
+          } else if (playerTarget !== null) {
+            var diffP = playerTarget - playerPos;
+            var step = PLAYER_SPEED * 1.6 * dt;
+            if (Math.abs(diffP) <= step) playerPos = playerTarget;
+            else playerPos += Math.sign(diffP) * step;
+            playerPos = clampPaddle(playerPos);
+          }
+
+          if (state === "serve") {
+            serveTimer -= dt;
+            if (serveTimer <= 0) state = "playing";
+            return;
+          }
+          if (state !== "playing") return;
+
+          // --- CPU AI ---
+          cpuErrTimer -= dt;
+          if (cpuErrTimer <= 0) {
+            cpuErrTimer = 0.22;
+            cpuErrOffset = (Math.random() * 2 - 1) * diff.err;
+          }
+          var ballMovingToCpu = vertical ? ball.vy < 0 : ball.vx > 0;
+          var cpuTarget = ballMovingToCpu
+            ? ballAxisPos() * diff.react + (axisLen() / 2) * (1 - diff.react) + cpuErrOffset
+            : axisLen() / 2 + Math.sin(performance.now() / 900) * 18; // kembali ke tengah
+          var cpuDiff = cpuTarget - cpuPos;
+          var cpuStep = diff.cpuSpeed * dt;
+          if (Math.abs(cpuDiff) > 6) {
+            cpuPos = clampPaddle(cpuPos + Math.sign(cpuDiff) * Math.min(Math.abs(cpuDiff), cpuStep));
+          }
+
+          // --- bola ---
+          trail.push({ x: ball.x, y: ball.y });
+          if (trail.length > 14) trail.shift();
+          ball.x += ball.vx * dt;
+          ball.y += ball.vy * dt;
+
+          // pantul dinding (sumbu gerak paddle)
+          if (vertical) {
+            if (ball.x - BALL_R < 0) { ball.x = BALL_R; ball.vx = Math.abs(ball.vx); beep(300, 0.04, "square", 0.03); }
+            if (ball.x + BALL_R > W) { ball.x = W - BALL_R; ball.vx = -Math.abs(ball.vx); beep(300, 0.04, "square", 0.03); }
+          } else {
+            if (ball.y - BALL_R < 0) { ball.y = BALL_R; ball.vy = Math.abs(ball.vy); beep(300, 0.04, "square", 0.03); }
+            if (ball.y + BALL_R > H) { ball.y = H - BALL_R; ball.vy = -Math.abs(ball.vy); beep(300, 0.04, "square", 0.03); }
+          }
+
+          // tabrakan paddle — ditulis eksplisit per orientasi
+          var bAxis = ballAxisPos();
+          var reach = PADDLE_LEN / 2 + BALL_R;
+          if (!vertical) {
+            // pemain di kiri, bola bergerak ke kiri
+            if (ball.vx < 0) {
+              var planeL = WALL_PAD + PADDLE_THICK;
+              if (ball.x - BALL_R <= planeL && ball.x > planeL - 34 && Math.abs(ball.y - playerPos) <= reach) {
+                bounceOffPaddle(playerPos, true);
+              }
+            }
+            // cpu di kanan, bola bergerak ke kanan
+            if (ball.vx > 0) {
+              var planeR = W - WALL_PAD - PADDLE_THICK;
+              if (ball.x + BALL_R >= planeR && ball.x < planeR + 34 && Math.abs(ball.y - cpuPos) <= reach) {
+                bounceOffPaddle(cpuPos, false);
+              }
+            }
+          } else {
+            // cpu di atas, bola bergerak ke atas
+            if (ball.vy < 0) {
+              var planeT = WALL_PAD + PADDLE_THICK;
+              if (ball.y - BALL_R <= planeT && ball.y > planeT - 34 && Math.abs(ball.x - cpuPos) <= reach) {
+                bounceOffPaddle(cpuPos, false);
+              }
+            }
+            // pemain di bawah, bola bergerak ke bawah
+            if (ball.vy > 0) {
+              var planeB = H - WALL_PAD - PADDLE_THICK;
+              if (ball.y + BALL_R >= planeB && ball.y < planeB + 34 && Math.abs(ball.x - playerPos) <= reach) {
+                bounceOffPaddle(playerPos, true);
+              }
+            }
+          }
+
+          // gol
+          if (vertical) {
+            if (ball.y < -BALL_R * 2) goal(true);        // melewati CPU (atas)
+            else if (ball.y > H + BALL_R * 2) goal(false); // melewati pemain (bawah)
+          } else {
+            if (ball.x < -BALL_R * 2) goal(false);       // melewati pemain (kiri)
+            else if (ball.x > W + BALL_R * 2) goal(true);  // melewati CPU (kanan)
+          }
+        }
+
+        function bounceOffPaddle(paddleCenter, isPlayer) {
+          rallyHits++;
+          ball.speed = Math.min(880, ball.speed * 1.045 + 4);
+          var rel = (ballAxisPos() - paddleCenter) / (PADDLE_LEN / 2);
+          rel = Math.max(-1, Math.min(1, rel));
+          var maxAng = 1.05; // ~60 derajat
+          var ang = rel * maxAng;
+          var dirCross = isPlayer ? (vertical ? -1 : 1) : (vertical ? 1 : -1);
+          // pemain di kiri/bawah menembak ke arah +, cpu sebaliknya;
+          // untuk pemain horizontal dirCross=+1 (ke kanan), vertikal -1 (ke atas)
+          if (!vertical && isPlayer) dirCross = 1;
+          if (!vertical && !isPlayer) dirCross = -1;
+          if (vertical && isPlayer) dirCross = -1;
+          if (vertical && !isPlayer) dirCross = 1;
+          var main = Math.cos(ang) * dirCross;
+          var side = Math.sin(ang);
+          if (vertical) { ball.vx = side; ball.vy = main; }
+          else { ball.vx = main; ball.vy = side; }
+          normalizeBallVel();
+          // jauhkan bola dari paddle agar tidak menempel
+          if (vertical) ball.y = isPlayer ? H - WALL_PAD - PADDLE_THICK - BALL_R - 1 : WALL_PAD + PADDLE_THICK + BALL_R + 1;
+          else ball.x = isPlayer ? WALL_PAD + PADDLE_THICK + BALL_R + 1 : W - WALL_PAD - PADDLE_THICK - BALL_R - 1;
+          beep(isPlayer ? 520 : 420, 0.05, "square", 0.045);
+        }
+
+        /* ---------- Gambar ---------- */
+        function rr(x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+        function drawPaddle(center, isPlayer) {
+          var half = PADDLE_LEN / 2;
+          ctx.save();
+          ctx.shadowColor = isPlayer ? "rgba(45,212,191,0.9)" : "rgba(244,114,182,0.85)";
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = "#ffffff";
+          if (vertical) {
+            var y = isPlayer ? H - WALL_PAD - PADDLE_THICK : WALL_PAD;
+            rr(center - half, y, PADDLE_LEN, PADDLE_THICK, 7);
+          } else {
+            var x = isPlayer ? WALL_PAD : W - WALL_PAD - PADDLE_THICK;
+            rr(x, center - half, PADDLE_THICK, PADDLE_LEN, 7);
+          }
+          ctx.fill();
+          ctx.restore();
+          // inti berwarna
+          ctx.save();
+          ctx.fillStyle = isPlayer ? "#2dd4bf" : "#f472b6";
+          if (vertical) {
+            var y2 = isPlayer ? H - WALL_PAD - PADDLE_THICK : WALL_PAD;
+            rr(center - half + 4, y2 + 4, PADDLE_LEN - 8, PADDLE_THICK - 8, 4);
+          } else {
+            var x2 = isPlayer ? WALL_PAD : W - WALL_PAD - PADDLE_THICK;
+            rr(x2 + 4, center - half + 4, PADDLE_THICK - 8, PADDLE_LEN - 8, 4);
+          }
+          ctx.fill();
+          ctx.restore();
+        }
+        function draw() {
+          // latar
+          var grad = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, Math.max(W, H) * 0.75);
+          grad.addColorStop(0, "#07181d");
+          grad.addColorStop(1, "#020607");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+
+          // garis tengah putus-putus bercahaya
+          ctx.save();
+          ctx.strokeStyle = "rgba(45,212,191,0.55)";
+          ctx.lineWidth = 4;
+          ctx.setLineDash([16, 18]);
+          ctx.shadowColor = "rgba(45,212,191,0.8)";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          if (vertical) { ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); }
+          else { ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); }
+          ctx.stroke();
+          ctx.restore();
+
+          // lingkaran tengah
+          ctx.save();
+          ctx.strokeStyle = "rgba(45,212,191,0.28)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(W / 2, H / 2, 56, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // trail bola
+          for (var i = 0; i < trail.length; i++) {
+            var t = trail[i];
+            var f = (i + 1) / trail.length;
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(45,212,191," + (f * 0.30).toFixed(3) + ")";
+            ctx.arc(t.x, t.y, BALL_R * f, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          drawPaddle(playerPos, true);
+          drawPaddle(cpuPos, false);
+
+          // bola bercahaya
+          ctx.save();
+          ctx.shadowColor = "rgba(255,255,255,0.95)";
+          ctx.shadowBlur = 22;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // hitung mundur servis
+          if (state === "serve") {
+            ctx.save();
+            ctx.fillStyle = "rgba(230,255,250,0.92)";
+            ctx.font = "700 30px Orbitron, monospace";
+            ctx.textAlign = "center";
+            ctx.shadowColor = "rgba(45,212,191,0.9)";
+            ctx.shadowBlur = 16;
+            var label = serveTimer > 0.55 ? "SIAP…" : "MAIN!";
+            ctx.fillText(label, W / 2, H / 2 - 78);
+            ctx.restore();
+          }
+          if (state === "menu") {
+            // bola diam di tengah saat menu
+          }
+        }
+
+        /* ---------- Loop ---------- */
+        var lastTs = 0;
+        function loop(ts) {
+          var dt = Math.min(0.033, (ts - lastTs) / 1000 || 0);
+          lastTs = ts;
+          if (state === "playing" || state === "serve" || state === "paused") {
+            if (state !== "paused") update(dt);
+          }
+          draw();
+          requestAnimationFrame(loop);
+        }
+
+        /* ---------- Input ---------- */
+        function pointerToAxis(clientX, clientY) {
+          var rect = canvas.getBoundingClientRect();
+          if (vertical) {
+            return ((clientX - rect.left) / rect.width) * W;
+          }
+          return ((clientY - rect.top) / rect.height) * H;
+        }
+        var pointerDown = false;
+        canvas.addEventListener("pointerdown", function (e) {
+          pointerDown = true;
+          playerTarget = clampPaddle(pointerToAxis(e.clientX, e.clientY));
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          e.preventDefault();
+        });
+        canvas.addEventListener("pointermove", function (e) {
+          if (e.pointerType === "mouse" || pointerDown) {
+            playerTarget = clampPaddle(pointerToAxis(e.clientX, e.clientY));
+          }
+        });
+        window.addEventListener("pointerup", function () { pointerDown = false; });
+        canvas.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+        window.addEventListener("keydown", function (e) {
+          keys[e.code] = true;
+          if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
+          if (e.code === "KeyP") togglePause();
+          if ((e.code === "Space" || e.code === "Enter") && state === "menu") startGame();
+          else if ((e.code === "Space" || e.code === "Enter") && state === "over") startGame();
+        });
+        window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+
+        /* ---------- Tombol ---------- */
+        document.getElementById("btnStart").addEventListener("click", startGame);
+        document.getElementById("btnAgain").addEventListener("click", startGame);
+        document.getElementById("btnResume").addEventListener("click", togglePause);
+        document.getElementById("btnPause").addEventListener("click", function () {
+          if (state === "playing" || state === "serve" || state === "paused") togglePause();
+        });
+        document.getElementById("btnReset").addEventListener("click", function () {
+          scoreP = 0; scoreC = 0;
+          updateScore();
+          overlayEnd.hidden = true;
+          overlayPause.hidden = true;
+          overlayStart.hidden = false;
+          state = "menu";
+          placePaddlesHome(true);
+        });
+        var btnSound = document.getElementById("btnSound");
+        btnSound.addEventListener("click", function () {
+          soundOn = !soundOn;
+          btnSound.textContent = soundOn ? "Suara: Nyala" : "Suara: Mati";
+          btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        });
+        var segBtns = document.querySelectorAll(".seg button");
+        segBtns.forEach(function (b) {
+          b.addEventListener("click", function () {
+            segBtns.forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+            b.setAttribute("aria-pressed", "true");
+            diff = DIFFS[b.getAttribute("data-diff")] || DIFFS.normal;
+          });
+        });
+
+        /* ---------- Resize / orientasi ---------- */
+        var resizeTO = null;
+        window.addEventListener("resize", function () {
+          clearTimeout(resizeTO);
+          resizeTO = setTimeout(function () {
+            var wasVertical = vertical;
+            computeOrientation();
+            if (wasVertical !== vertical) {
+              placePaddlesHome(true);
+              if (state === "playing" || state === "serve") { state = "serve"; serveTimer = 0.8; }
+            }
+          }, 120);
+        });
+
+        computeOrientation();
+        placePaddlesHome(true);
+        updateScore();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
