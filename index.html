@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>Pong — Game Klasik Neon</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -334,7 +335,7 @@
   <body>
     <div class="wrap">
       <header class="top">
-        <a class="back" href="https://vibecodingtry.github.io/">&larr; Semua Game</a>
+        <a class="back" href="index.html">&larr; Semua Game</a>
         <span class="wins-chip" title="Total kemenanganmu melawan komputer">
           <svg class="trophy" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2 1.5 3.5 4 3.5M17 6h3a1 1 0 0 1 1 1c0 2-1.5 3.5-4 3.5"/></svg>
           Kemenangan: <b id="winsCount">0</b>
@@ -393,6 +394,7 @@
           <button type="button" data-diff="hard">Sulit</button>
         </div>
         <button class="btn ghost" id="btnSound" type="button" aria-pressed="true">Suara: Nyala</button>
+        <button class="btn ghost" id="btnMusic" type="button" aria-pressed="true">Musik: Nyala</button>
       </div>
 
       <section class="help" aria-label="Cara bermain">
@@ -456,6 +458,79 @@
             o.connect(g); g.connect(audioCtx.destination);
             o.start(); o.stop(audioCtx.currentTime + (dur || 0.07));
           } catch (e) { /* suara opsional */ }
+        }
+
+        /* ---------- Musik latar (chiptune asli, WebAudio) ----------
+           Melodi arpeggio sederhana karangan sendiri di atas akor
+           C – Am – F – G, loop mulus 4 bar. Dibuat murni dari kode,
+           tanpa file audio eksternal. Mulai hanya setelah user menekan
+           tombol main (kebijakan autoplay browser), berhenti saat
+           game over, dan ikut jeda saat permainan di-pause. */
+        var musicOn = true;
+        var musicPlaying = false;
+        var musicTimer = null;
+        var musicStep = 0;
+        var musicNextTime = 0;
+        var musicGain = null;
+        var MUSIC_BPM = 112;                    // tempo sedang
+        var STEP_DUR = 60 / MUSIC_BPM / 2;      // langkah not seperdelapan
+        // Melodi utama (nomor nada MIDI) — 32 langkah, gelombang kotak
+        var LEAD = [
+          72, 76, 79, 76, 72, 76, 79, 76,
+          69, 72, 76, 72, 69, 72, 76, 72,
+          65, 69, 72, 69, 65, 69, 72, 69,
+          67, 71, 74, 71, 74, 71, 79, 76
+        ];
+        // Akar bass per bar: C3, A2, F2, G2 (gelombang segitiga)
+        var BASS_ROOTS = [48, 45, 41, 43];
+        var BASS_PAT = [0, -1, 0, -1, 7, -1, 0, -1]; // -1 = diam
+
+        function playTone(midi, t, dur, type, vol) {
+          var o = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          o.type = type;
+          o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g); g.connect(musicGain);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+        function scheduleStep(step, t) {
+          var lead = LEAD[step];
+          if (lead) playTone(lead, t, STEP_DUR * 0.92, "square", 0.04);
+          var off = BASS_PAT[step % 8];
+          if (off >= 0) {
+            playTone(BASS_ROOTS[Math.floor(step / 8)] + off, t, STEP_DUR * 0.95, "triangle", 0.055);
+          }
+        }
+        function musicScheduler() {
+          if (!musicPlaying || !audioCtx) return;
+          while (musicNextTime < audioCtx.currentTime + 0.14) {
+            scheduleStep(musicStep, musicNextTime);
+            musicNextTime += STEP_DUR;
+            musicStep = (musicStep + 1) % LEAD.length;
+          }
+        }
+        function musicStart() {
+          if (!musicOn || musicPlaying) return;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            if (!musicGain) {
+              musicGain = audioCtx.createGain();
+              musicGain.gain.value = 0.9; // volume latar pelan
+              musicGain.connect(audioCtx.destination);
+            }
+          } catch (e) { return; }
+          musicPlaying = true;
+          musicStep = 0;
+          musicNextTime = audioCtx.currentTime + 0.08;
+          musicTimer = setInterval(musicScheduler, 42);
+        }
+        function musicStop() {
+          musicPlaying = false;
+          if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
         }
 
         /* ---------- Geometri arena ----------
@@ -547,6 +622,7 @@
           placePaddlesHome(true);
           state = "serve";
           serveTimer = 0.9;
+          musicStart();
         }
         function updateScore() {
           scorePlayerEl.textContent = scoreP;
@@ -573,6 +649,7 @@
         }
         function endGame(playerWon) {
           state = "over";
+          musicStop();
           if (playerWon) {
             wins++;
             try { localStorage.setItem("pong-wins", String(wins)); } catch (e) {}
@@ -597,9 +674,11 @@
           if (state === "playing" || state === "serve") {
             state = "paused";
             overlayPause.hidden = false;
+            musicStop();
           } else if (state === "paused") {
             state = "playing";
             overlayPause.hidden = true;
+            musicStart();
           }
         }
 
@@ -902,6 +981,7 @@
           overlayPause.hidden = true;
           overlayStart.hidden = false;
           state = "menu";
+          musicStop();
           placePaddlesHome(true);
         });
         var btnSound = document.getElementById("btnSound");
@@ -909,6 +989,14 @@
           soundOn = !soundOn;
           btnSound.textContent = soundOn ? "Suara: Nyala" : "Suara: Mati";
           btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        });
+        var btnMusic = document.getElementById("btnMusic");
+        btnMusic.addEventListener("click", function () {
+          musicOn = !musicOn;
+          btnMusic.textContent = musicOn ? "Musik: Nyala" : "Musik: Mati";
+          btnMusic.setAttribute("aria-pressed", musicOn ? "true" : "false");
+          if (!musicOn) musicStop();
+          else if (state === "playing" || state === "serve") musicStart();
         });
         var segBtns = document.querySelectorAll(".seg button");
         segBtns.forEach(function (b) {
